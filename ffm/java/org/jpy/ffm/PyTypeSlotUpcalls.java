@@ -183,7 +183,9 @@ final class PyTypeSlotUpcalls {
             if (jt != null) {
                 // Python's own introspection (T.__dict__, T.__name__, T.__mro__, ...) must not
                 // resolve: jpy_typeres_test.py checks via T.__dict__ that types resolve late.
-                if (!jt.resolved && !jt.resolving && !isDunder(CPython.toJavaString(name))) {
+                // No resolving check here: while another thread resolves, resolve() waits for it,
+                // so this thread never reads a half-built type. On the resolving thread it returns.
+                if (!jt.resolved && !isDunder(CPython.toJavaString(name))) {
                     JavaTypeRegistry.resolve(jt);
                 }
                 Field f = jt.resolved && hasStaticFields(jt)
@@ -204,7 +206,7 @@ final class PyTypeSlotUpcalls {
         try {
             JavaType jt = JavaTypeRegistry.byPyType(type.address());
             if (jt != null && !value.equals(NULL)) {
-                if (!jt.resolved && !jt.resolving) {
+                if (!jt.resolved) {
                     JavaTypeRegistry.resolve(jt);
                 }
                 Field f = jt.resolved && hasStaticFields(jt)
@@ -468,8 +470,15 @@ final class PyTypeSlotUpcalls {
             Object item = component.isPrimitive()
                     ? Convert.toJavaArrayItem(value, component)
                     : Convert.toJavaObject(value, component, false);
+            Object array = requireJavaObject(self);
             try {
-                Array.set(requireJavaObject(self), (int) index, item);
+                // Check before narrowing to int, or a[2**32] would write a[0]. The message matches
+                // the one Array.set gives for an index inside the int range.
+                int length = Array.getLength(array);
+                if (index < 0 || index >= length) {
+                    throw new ArrayIndexOutOfBoundsException("Index " + index + " out of bounds for length " + length);
+                }
+                Array.set(array, (int) index, item);
             } catch (RuntimeException e) {
                 throw JavaErrors.toPython(e);
             }

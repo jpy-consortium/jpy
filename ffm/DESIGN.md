@@ -201,6 +201,14 @@ waiting thread releases the GIL while it waits (`Gil.PyAwareLock`), so the
 lock owner, which may need the GIL to finish, can always progress. The JNI jpy
 uses a `PyMutex` on free-threaded builds and relies on the GIL otherwise.
 
+Class-level attribute access on an unresolved type always calls `resolve()`,
+which waits on that lock while another thread resolves the type. So no thread
+reads a half-built type. The JNI jpy's `JType_getattro` (`jpy_jtype.c:2665`)
+skips the resolve whenever the type is resolving, with no lock. Another thread
+can then see the type before its methods are added. That can happen even with
+the GIL, because a resolve runs Python code, such as a `type_callbacks`
+function, and Python may switch threads there.
+
 ## 9. Open items owned by later sessions
 
 Done in sessions 2-4: `type_callbacks`, `jpy.JMethod` (with the
@@ -262,6 +270,36 @@ code that works on the JNI jpy keeps working the same way.
    Data races stay the application's job. "Read-only" limits the Java side
    only, so Python may still write the memory while Java reads it. That gives
    wrong values, not a crash, the same as any shared memory.
+4. **Characters above U+FFFF, such as emoji, cross intact both ways**
+   (found 2026-12-14). The FFM jpy converts strings with Java's own UTF-8
+   codec (`String.getBytes(UTF_8)`, `new String(bytes, UTF_8)`) and Python's
+   UTF-8 API, on every path. The JNI jpy has three bugs here. Measured on
+   macOS, JNI jpy built from master, JDK 25:
+
+   | Path | JNI jpy | FFM jpy |
+   |---|---|---|
+   | Java to Python: `PyObject.executeCode("len('😀')")` | `SyntaxError`, can't decode byte `0xed` | 1 |
+   | Python 😀, then `PyObject.toString()` | U+00F0 | U+D83D U+DE00 |
+   | Python 😀, then `getStringValue()`, or as a Java call argument | U+F600 | U+D83D U+DE00 |
+   | Java 😀 as a Python call argument or return value | two lone surrogates, `len` 2 | 😀, `len` 1 |
+
+   The causes in the JNI jpy:
+   - Java calling Python (`executeCode`, `toString`, attribute names) uses
+     JNI's `GetStringUTFChars` and `NewStringUTF`, for example
+     `org_jpy_PyLib.c:1046` and `:1737`. These speak Java's modified UTF-8,
+     which writes a character above U+FFFF as two 3-byte surrogates and NUL
+     as `C0 80`. Python reads and writes standard UTF-8 and rejects both.
+   - Python to Java goes through `wchar_t`, which is 4 bytes on macOS and
+     Linux. `JPy_ConvertToJCharString` (`jpy_conv.c:137`) cuts each one to
+     16 bits, so U+1F600 becomes U+F600.
+   - Java to Python builds the `str` from UTF-16 code units
+     (`PyUnicode_2BYTE_KIND`, `jpy_compat.h:44`), so a surrogate pair stays
+     two code points.
+
+   The one cost: a lone surrogate, half of a UTF-16 pair with no partner,
+   does not survive. Python to Java raises `UnicodeEncodeError`, and Java to
+   Python gives `?`. The JNI jpy keeps lone surrogates, through the last two
+   bugs above. Valid text never holds a lone surrogate.
 
 ## 12. Buffer protocol on Java arrays: copy semantics, as measured
 

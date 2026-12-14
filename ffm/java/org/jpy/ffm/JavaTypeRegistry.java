@@ -357,24 +357,31 @@ public final class JavaTypeRegistry {
      * the JNI jpy, but its error is cleared instead of being left pending.
      */
     private static boolean acceptMethod(JavaType jt, OverloadSet.JMethod jm) {
-        MemorySegment callback = CPython.dictGet(JpyModule.typeCallbacks, jt.name);
-        if (callback.equals(CPython.NULL) || !CPython.isCallable(callback)) {
+        MemorySegment callback = CPython.dictGetRef(JpyModule.typeCallbacks, jt.name);
+        if (callback.equals(CPython.NULL)) {
             return true;
         }
-        MemorySegment method = jm.pyObj();
-        CPython.incRef(jt.pyType);
-        CPython.incRef(method);
-        MemorySegment args = CPython.newTuple(jt.pyType, method);
         try {
-            MemorySegment result = CPython.call(callback, args, CPython.NULL);
-            boolean reject = result.equals(CPython.Py_None) || result.equals(CPython.Py_False);
-            CPython.decRef(result);
-            return !reject;
-        } catch (CPython.PyErrAlreadySet e) {
-            CPython.errClear();
-            return true;
+            if (!CPython.isCallable(callback)) {
+                return true;
+            }
+            MemorySegment method = jm.pyObj();
+            CPython.incRef(jt.pyType);
+            CPython.incRef(method);
+            MemorySegment args = CPython.newTuple(jt.pyType, method);
+            try {
+                MemorySegment result = CPython.call(callback, args, CPython.NULL);
+                boolean reject = result.equals(CPython.Py_None) || result.equals(CPython.Py_False);
+                CPython.decRef(result);
+                return !reject;
+            } catch (CPython.PyErrAlreadySet e) {
+                CPython.errClear();
+                return true;
+            } finally {
+                CPython.decRef(args);
+            }
         } finally {
-            CPython.decRef(args);
+            CPython.decRef(callback);
         }
     }
 

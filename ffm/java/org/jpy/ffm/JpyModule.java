@@ -124,13 +124,17 @@ final class JpyModule {
         }
     }
 
-    /** The callable in jpy.type_translations for a Java type name, borrowed, or null. */
+    /** The callable in jpy.type_translations for a Java type name, as a new reference, or null. */
     static MemorySegment typeTranslation(String javaName) {
         if (typeTranslations == null) {
             return null;
         }
-        MemorySegment cb = CPython.dictGet(typeTranslations, javaName);
-        if (cb.equals(NULL) || !CPython.isCallable(cb)) {
+        MemorySegment cb = CPython.dictGetRef(typeTranslations, javaName);
+        if (cb.equals(NULL)) {
+            return null;
+        }
+        if (!CPython.isCallable(cb)) {
+            CPython.decRef(cb);
             return null;
         }
         return cb;
@@ -318,7 +322,7 @@ final class JpyModule {
             if (!CPython.checkBuffer(obj)) {
                 throw CPython.valueError("byte_buffer: argument 1 must be a Python object that supports the buffer protocol.");
             }
-            CPython.Buffer buf = CPython.Buffer.get(obj, CPython.PyBUF_SIMPLE | CPython.PyBUF_C_CONTIGUOUS);
+            CPython.Buffer buf = CPython.Buffer.getRetained(obj, CPython.PyBUF_SIMPLE | CPython.PyBUF_C_CONTIGUOUS);
             if (buf == null) {
                 throw CPython.valueError("JType_CreateJavaByteBufferObj: the Python object failed to return a contiguous buffer.");
             }

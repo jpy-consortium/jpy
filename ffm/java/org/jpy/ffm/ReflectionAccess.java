@@ -30,7 +30,9 @@ final class ReflectionAccess {
         if (accessible(m)) {
             return m;
         }
-        Method alt = findOnAccessibleSupertype(m);
+        // A supertype's method only stands in for an instance method. A static method on the class
+        // hides a supertype's static method of the same signature, so the swap would call other code.
+        Method alt = Modifier.isStatic(m.getModifiers()) ? null : findOnAccessibleSupertype(m);
         if (alt != null) {
             return alt;
         }

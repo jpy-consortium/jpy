@@ -9,7 +9,7 @@ import os
 import re
 import sys
 from types import ModuleType
-from typing import Optional
+from typing import List, Optional
 
 BACKENDS = ('jni', 'ffm')
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -41,20 +41,32 @@ def _release_major(java_home: str) -> Optional[int]:
     return None
 
 
+def _dll_homes(jvm_dll: str) -> List[str]:
+    """The folders above a JVM shared library, nearest first. One of them is the JDK's home."""
+    homes = []
+    d = os.path.dirname(os.path.abspath(jvm_dll))
+    for _ in range(4):
+        homes.append(d)
+        d = os.path.dirname(d)
+    return homes
+
+
 def jdk_major(java_home: Optional[str] = None, jvm_dll: Optional[str] = None) -> Optional[int]:
     """
-    The JDK feature release that jpy would start, or None if it cannot be told. Looks at java_home,
-    then the folders above jvm_dll, then JPY_JAVA_HOME, JPY_JDK_HOME, JAVA_HOME and JDK_HOME.
+    The JDK feature release that jpy would start, or None if it cannot be told. Looks in the order
+    jpyutil.preload_jvm_dll() picks the JVM: the folders above jvm_dll, then java_home, then the
+    folders above JPY_JVM_DLL, then JPY_JAVA_HOME, JPY_JDK_HOME, JPY_JRE_HOME, JAVA_HOME, JDK_HOME,
+    JRE_HOME and JAVA_JRE.
     """
     homes = []
+    if jvm_dll:
+        homes += _dll_homes(jvm_dll)
     if java_home:
         homes.append(java_home)
-    if jvm_dll:
-        d = os.path.dirname(os.path.abspath(jvm_dll))
-        for _ in range(4):
-            homes.append(d)
-            d = os.path.dirname(d)
-    for var in ('JPY_JAVA_HOME', 'JPY_JDK_HOME', 'JAVA_HOME', 'JDK_HOME'):
+    if os.environ.get('JPY_JVM_DLL'):
+        homes += _dll_homes(os.environ['JPY_JVM_DLL'])
+    for var in ('JPY_JAVA_HOME', 'JPY_JDK_HOME', 'JPY_JRE_HOME', 'JAVA_HOME', 'JDK_HOME', 'JRE_HOME',
+                'JAVA_JRE'):
         if os.environ.get(var):
             homes.append(os.environ[var])
     for home in homes:

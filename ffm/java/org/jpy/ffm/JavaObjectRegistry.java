@@ -61,12 +61,16 @@ final class JavaObjectRegistry {
         if (translation == null) {
             return py;
         }
-        CPython.incRef(jt.pyType);
-        MemorySegment args = CPython.newTuple(jt.pyType, py);
         try {
-            return CPython.call(translation, args, CPython.NULL);
+            CPython.incRef(jt.pyType);
+            MemorySegment args = CPython.newTuple(jt.pyType, py);
+            try {
+                return CPython.call(translation, args, CPython.NULL);
+            } finally {
+                CPython.decRef(args);
+            }
         } finally {
-            CPython.decRef(args);
+            CPython.decRef(translation);
         }
     }
 

@@ -181,7 +181,13 @@ public final class PyLibImpl {
             MemorySegment fn = getAttr(tb, "format_exception");
             try {
                 CPython.incRef(exc);
-                MemorySegment lines = CPython.call(fn, CPython.newTuple(exc), NULL);
+                MemorySegment args = CPython.newTuple(exc);
+                MemorySegment lines;
+                try {
+                    lines = CPython.call(fn, args, NULL);
+                } finally {
+                    CPython.decRef(args);
+                }
                 try {
                     MemorySegment sep = CPython.newStr("");
                     try {

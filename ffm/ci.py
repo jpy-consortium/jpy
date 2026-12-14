@@ -4,7 +4,7 @@ script. The portable replacement for ffm/build.sh, build-fixtures.sh and junit.s
 
 Usage: python ffm/ci.py [build] [python] [junit]     (no argument: all three, in that order)
 Needs: JAVA_HOME pointing at JDK 25+, numpy installed in this Python (two of jpy's test files use it).
-JUnit and Hamcrest come from ~/.m2 if present, else they are downloaded from Maven Central.
+JUnit and Hamcrest come from ~/.m2. Missing ones are downloaded there from Maven Central.
 Exit code 0 only if every step passed.
 """
 import glob
@@ -67,18 +67,15 @@ def javac(release, out, classpath, files):
 
 
 def test_jars():
-    lib = os.path.join(BUILD, 'lib')
-    os.makedirs(lib, exist_ok=True)
+    # Downloads go into ~/.m2 in Maven's own layout, so the CI's Maven cache keeps them between runs.
     paths = []
-    for name, rel in JARS.items():
+    for rel in JARS.values():
         m2 = os.path.join(os.path.expanduser('~'), '.m2', 'repository', *rel.split('/'))
-        local = os.path.join(lib, name)
-        if os.path.exists(m2):
-            paths.append(m2)
-            continue
-        if not os.path.exists(local):
-            urllib.request.urlretrieve('https://repo1.maven.org/maven2/' + rel, local)
-        paths.append(local)
+        if not os.path.exists(m2):
+            os.makedirs(os.path.dirname(m2), exist_ok=True)
+            urllib.request.urlretrieve('https://repo1.maven.org/maven2/' + rel, m2 + '.part')
+            os.replace(m2 + '.part', m2)
+        paths.append(m2)
     return paths
 
 
@@ -125,10 +122,12 @@ def junit():
         m = re.match(r'^\d+\) (\S+\(\S+\))$', line.strip())
         if m:
             failed.append(m.group(1))
-    if proc.wait() == 0:
+    code = proc.wait()
+    if code == 0:
         return True
     known = KNOWN_JUNIT_FAILURES.get(sys.platform, set())
-    if failed and set(failed) <= known:
+    # JUnitCore exits with 1 when tests fail. Any other code, such as a crash, fails the step.
+    if code == 1 and failed and set(failed) <= known:
         print('only known failures of jpy\'s own tests on %s: %s' % (sys.platform, ', '.join(sorted(failed))))
         return True
     return False

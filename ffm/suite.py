@@ -83,6 +83,8 @@ def run(test, python, env):
         status = 'CRASH'
     elif ran == 0:
         status = 'NO TESTS RAN'
+    elif fail == 0 and err == 0 and code != 0:
+        status = 'EXIT %d' % code
     elif fail == 0 and err == 0:
         status = 'OK'
     else:

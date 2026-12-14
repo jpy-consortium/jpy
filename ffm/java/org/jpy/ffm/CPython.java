@@ -674,6 +674,39 @@ public final class CPython {
         }
     }
 
+    /** PyDict_GetItemStringRef (3.13+), looked up on first use; null on 3.12. */
+    private static final class DictGetRef {
+        static final MethodHandle FUNCTION = LIB.find("PyDict_GetItemStringRef")
+                .map(s -> LINKER.downcallHandle(s, FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS)))
+                .orElse(null);
+    }
+
+    /**
+     * New reference or NULL (no error) if absent. Use it for a dict that Python code can change while
+     * the value is in use, such as jpy.type_callbacks. On free-threaded Python another thread can
+     * delete the entry and free a borrowed value before the caller is done with it. 3.12 has no
+     * free-threaded build, so there the GIL makes the borrow-then-incref safe.
+     */
+    public static MemorySegment dictGetRef(MemorySegment dict, String key) {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment k = a.allocateFrom(key);
+            if (DictGetRef.FUNCTION == null) {
+                MemorySegment v = (MemorySegment) PyDict_GetItemString.invokeExact(dict, k);
+                if (!v.equals(NULL)) {
+                    incRef(v);
+                }
+                return v;
+            }
+            MemorySegment out = a.allocate(ADDRESS);
+            if ((int) DictGetRef.FUNCTION.invokeExact(dict, k, out) < 0) {
+                throw PyErrAlreadySet.INSTANCE;
+            }
+            return out.get(ADDRESS, 0);
+        } catch (Throwable t) {
+            throw rethrow(t);
+        }
+    }
+
     /** New reference to an empty dict. */
     public static MemorySegment newDict() {
         try {
@@ -783,21 +816,49 @@ public final class CPython {
      */
     public static final class Buffer implements AutoCloseable {
         static final long SIZE = 80;
-        private final Arena arena = Arena.ofConfined();
-        final MemorySegment view = arena.allocate(SIZE, 8);
+        /**
+         * Confined for a view used and closed on one thread, the cheap case. Null for a retained
+         * view, which may be closed on another thread: a confined segment would throw
+         * WrongThreadException there, so its memory comes from an automatic arena instead.
+         */
+        private final Arena arena;
+        final MemorySegment view;
         private boolean held;
+
+        private Buffer(boolean retained) {
+            arena = retained ? null : Arena.ofConfined();
+            view = (retained ? Arena.ofAuto() : arena).allocate(SIZE, 8);
+        }
+
+        private void freeView() {
+            if (arena != null) {
+                arena.close();
+            }
+        }
 
         /** Returns null (with no error left set) if the object refuses the request. */
         static Buffer get(MemorySegment obj, int flags) {
-            Buffer b = new Buffer();
+            return get(obj, flags, false);
+        }
+
+        /**
+         * Like get, for a view kept past the current call, such as the one behind
+         * jpy.byte_buffer(). It may be closed on any thread.
+         */
+        static Buffer getRetained(MemorySegment obj, int flags) {
+            return get(obj, flags, true);
+        }
+
+        private static Buffer get(MemorySegment obj, int flags, boolean retained) {
+            Buffer b = new Buffer(retained);
             try {
                 if ((int) PyObject_GetBuffer.invokeExact(obj, b.view, flags) != 0) {
                     errClear();
-                    b.arena.close();
+                    b.freeView();
                     return null;
                 }
             } catch (Throwable t) {
-                b.arena.close();
+                b.freeView();
                 throw rethrow(t);
             }
             b.held = true;
@@ -806,16 +867,16 @@ public final class CPython {
 
         /** Like get, but a refused request raises the Python error PyObject_GetBuffer set. */
         static Buffer getOrRaise(MemorySegment obj, int flags) {
-            Buffer b = new Buffer();
+            Buffer b = new Buffer(false);
             try {
                 if ((int) PyObject_GetBuffer.invokeExact(obj, b.view, flags) != 0) {
-                    b.arena.close();
+                    b.freeView();
                     throw PyErrAlreadySet.INSTANCE;
                 }
             } catch (PyErrAlreadySet e) {
                 throw e;
             } catch (Throwable t) {
-                b.arena.close();
+                b.freeView();
                 throw rethrow(t);
             }
             b.held = true;
@@ -869,7 +930,7 @@ public final class CPython {
                 } catch (Throwable t) {
                     throw rethrow(t);
                 } finally {
-                    arena.close();
+                    freeView();
                 }
             }
         }
