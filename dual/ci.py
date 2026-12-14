@@ -3,9 +3,9 @@ Builds a two-backend jpy wheel for the Python running this script, installs it i
 checks it on macOS, Linux and Windows: which backend each setting picks, jpy's own Python test files
 through the installed wheel on each backend, that Python introspection shows the same on both
 backends (ffm/tests/introspection_probe.py, same JDK), and Java starting Python from either jar.
-The portable form of ffm/dual/experiment.sh and suite.sh.
+The portable form of dual/experiment.sh and suite.sh.
 
-Usage: python ffm/dual/ci.py
+Usage: python dual/ci.py
 Needs: Maven, numpy, setuptools and wheel in this Python, and three JDKs: JDK 11 builds the JNI backend,
 as jpy's release builds do; JDK 21 and 25+ run the checks. They are found in JDK11_HOME, JDK21_HOME
 and JDK25_HOME, else in setup-java's JAVA_HOME_<feature>_<arch>.
@@ -21,8 +21,8 @@ import sys
 import tempfile
 from typing import Optional
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DUAL = os.path.join(ROOT, 'ffm', 'dual')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DUAL = os.path.join(ROOT, 'dual')
 sys.path.insert(0, os.path.join(ROOT, 'ffm'))
 import suite  # noqa: E402  (ffm/suite.py: runs one test file and parses its counts)
 
@@ -41,7 +41,7 @@ def jdk(feature: int) -> str:
             if key.startswith('JAVA_HOME_%d_' % feature):
                 home = value
     if not home:
-        sys.exit('ffm/dual/ci.py: set JDK%d_HOME' % feature)
+        sys.exit('dual/ci.py: set JDK%d_HOME' % feature)
     return home
 
 
@@ -71,15 +71,15 @@ def build(jdk11: str, jdk25: str) -> str:
         proc = run(cmd, env)
         if proc.returncode != 0:
             print(proc.stdout[-4000:] + proc.stderr[-4000:])
-            sys.exit('ffm/dual/ci.py: %s failed' % ' '.join(cmd[:3]))
+            sys.exit('dual/ci.py: %s failed' % ' '.join(cmd[:3]))
     abi = 'cpython-%d%d' % sys.version_info[:2]
     build_dirs = [d for d in glob.glob(os.path.join(ROOT, 'build', 'lib.*')) if d.endswith(abi) or d.endswith(abi + 't')]
     if len(build_dirs) != 1:
-        sys.exit('ffm/dual/ci.py: expected one JNI build directory for %s, found %r' % (abi, build_dirs))
+        sys.exit('dual/ci.py: expected one JNI build directory for %s, found %r' % (abi, build_dirs))
     proc = run([sys.executable, os.path.join(DUAL, 'package.py'), build_dirs[0]], dict(os.environ, JAVA_HOME=jdk25))
     if proc.returncode != 0:
         print(proc.stdout + proc.stderr)
-        sys.exit('ffm/dual/ci.py: package.py failed')
+        sys.exit('dual/ci.py: package.py failed')
     return os.path.join(ROOT, proc.stdout.split('built ', 1)[1].strip())
 
 
@@ -90,7 +90,7 @@ def install(wheel: str) -> None:
     proc = run(cmd)
     if proc.returncode != 0:
         print(proc.stdout + proc.stderr)
-        sys.exit('ffm/dual/ci.py: installing the wheel failed')
+        sys.exit('dual/ci.py: installing the wheel failed')
     print('installed', os.path.basename(wheel), flush=True)
 
 

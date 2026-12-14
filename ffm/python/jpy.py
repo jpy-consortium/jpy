@@ -92,6 +92,7 @@ del _Diag
 
 _jvm = None  # JavaVM*, as an int; set only when this module created the JVM
 _embedded = False  # set by Java when Java started this interpreter (org.jpy.PyLib.startPython)
+_installed = False  # set once Bootstrap.install has added the bridge to this module
 
 _JNI_VERSION_10 = 0x000A0000
 _JNI_OK = 0
@@ -126,7 +127,7 @@ def _init_args_types():
 
 def has_jvm():
     """has_jvm() - Check if the JVM is available."""
-    return _jvm is not None or _embedded
+    return _installed or _embedded
 
 
 def _vtable_fn(obj, index, restype, *argtypes):
@@ -266,9 +267,12 @@ def _with_ffm_options(options):
 
 def create_jvm(options):
     """create_jvm(options) - Create the Java VM from the given list of options."""
-    global _jvm
+    global _jvm, _installed
     if has_jvm():
         return None
+    if _jvm is not None:
+        # A JVM cannot be created twice in one process, so a failed install cannot be retried.
+        raise RuntimeError("jpy: the Java VM exists, but installing the FFM bridge failed earlier")
     if isinstance(options, (str, bytes)) or not hasattr(options, '__len__'):
         raise ValueError("create_jvm: argument 1 (options) must be a sequence of Java VM option strings")
     all_options = _with_ffm_options([str(o) for o in options])
@@ -289,6 +293,7 @@ def create_jvm(options):
         raise RuntimeError("jpy: failed to create Java VM")
     _jvm = jvm.value
     _install(env)
+    _installed = True
     _set_diag_flags(_pending_diag_flags)
     _set_verbose_exceptions(_pending_verbose_exceptions)
     return None
@@ -325,9 +330,10 @@ def _install(env):
 
 def destroy_jvm():
     """destroy_jvm() - Destroy the current Java VM."""
-    global _jvm
+    global _jvm, _installed
     if _jvm is not None:
         import ctypes
         _vtable_fn(_jvm, _VM_DESTROY_JAVA_VM, ctypes.c_int32)()
         _jvm = None
+        _installed = False
     return None

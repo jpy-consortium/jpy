@@ -7,8 +7,8 @@ Builds a jpy wheel for one CPython that carries both backends:
     _jpy_backends/jni/        the C extension modules jpy and jdl, and the JNI jar
     _jpy_backends/ffm/        the FFM jpy.py, a placeholder jdl.py, and the FFM jar
 
-Usage: python ffm/dual/package.py <JNI build dir> [version]
-       e.g. python ffm/dual/package.py build/lib.macosx-11.0-arm64-cpython-312
+Usage: python dual/package.py <JNI build dir> [version]
+       e.g. python dual/package.py build/lib.macosx-11.0-arm64-cpython-312
 Needs: the JNI jar in target/ (mvn package), the FFM classes in ffm/build/classes (ffm/build.sh),
 JAVA_HOME for the jar tool. Output in ffm/build/dist.
 """
@@ -21,8 +21,8 @@ import subprocess
 import sys
 import zipfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DUAL = os.path.join(ROOT, 'ffm', 'dual')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DUAL = os.path.join(ROOT, 'dual')
 DIST = os.path.join(ROOT, 'ffm', 'build', 'dist')
 
 JDL_PY = '''"""Placeholder for the JNI jpy's 'jdl' module. The FFM jpy's org.jpy.DL uses FFM, so nothing loads this."""
@@ -91,7 +91,7 @@ def main() -> None:
     files[info + '/METADATA'] = ('Metadata-Version: 2.1\nName: jpy\nVersion: %s\n'
                                  'Summary: Bi-directional Python-Java bridge, JNI and FFM backends\n'
                                  'Requires-Python: >=3.9\n' % version).encode()
-    files[info + '/WHEEL'] = ('Wheel-Version: 1.0\nGenerator: ffm/dual/package.py\nRoot-Is-Purelib: false\n'
+    files[info + '/WHEEL'] = ('Wheel-Version: 1.0\nGenerator: dual/package.py\nRoot-Is-Purelib: false\n'
                               'Tag: %s\n' % tag).encode()
     files[info + '/top_level.txt'] = b'_jpy_backends\n_jpy_select\njdl\njpy\njpyutil\n'
     record = [record_line(n, d) for n, d in files.items()] + [info + '/RECORD,,']

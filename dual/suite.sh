@@ -2,9 +2,9 @@
 # Runs jpy's own Python test files (ffm/suite.py's default list) against an installed two-backend jpy.
 # ffm/suite.py points PYTHONPATH at the FFM sources; the wrapper below drops it, so the tests import
 # the installed jpy, jpyutil and _jpy_select. The backend comes from JPY_BACKEND (default: auto).
-# Usage: JAVA_HOME=<jdk> [JPY_BACKEND=jni|ffm] ffm/dual/suite.sh <venv>
-cd "$(dirname "$0")/../.."
-venv=${1:?usage: ffm/dual/suite.sh <venv>}
+# Usage: JAVA_HOME=<jdk> [JPY_BACKEND=jni|ffm] dual/suite.sh <venv>
+cd "$(dirname "$0")/.."
+venv=${1:?usage: dual/suite.sh <venv>}
 wrapper=$PWD/ffm/build/dual-run/python-${venv:t}
 mkdir -p ${wrapper:h}
 print -r -- "#!/bin/sh

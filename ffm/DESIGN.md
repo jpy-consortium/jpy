@@ -1,9 +1,11 @@
 # FFM jpy: design note (session 1 review gate)
 
-Status: sessions 1-8 complete. jpy's Python suite (154/154) and JUnit tests
+Status: sessions 1-9 complete. jpy's Python suite (154/154) and JUnit tests
 (81/81) pass unmodified on CPython 3.12, 3.13, 3.14, 3.13t and 3.14t, with
-one build, JDK 25, macOS arm64 (`ffm/sweep.sh`). Linux and Windows are
-session 9. This note was approved on 2026-10-01; sections 11-15 were added
+one build, JDK 25, on macOS arm64 (`ffm/sweep.sh`), Linux and Windows
+(`.github/workflows/ffm.yml`). CI added 3.15 and 3.15t on 2026-12-04. On
+2026-12-07 (run 47887359331) they pass on Linux x64, Linux arm64 and Windows,
+with the FFM extras at 67/67. The macOS jobs of that run got no GitHub runner. This note was approved on 2026-10-01; sections 11-15 were added
 since.
 
 ## 1. Object model: the JNI jpy's classes, plus a real metaclass
@@ -40,8 +42,8 @@ Why the JNI jpy has no working metaclass: its `JType` metatype derives from
 structs and tried to switch their type to `JType` afterwards. Its own
 comment in `JType_InitSlots` says that crashed the interpreter, so the
 metatype's hooks were never called. A real `type` subclass through the 3.12
-API does not have that problem: `ffm-prototype/src/ffm/M11.java` proves it
-(10/10 on 3.12, passes on 3.13t), and the full jpy suite runs unchanged.
+API does not have that problem. A spike before the port proved it (10/10 on
+3.12, passes on 3.13t), and the full jpy suite runs unchanged.
 
 The metaclass enables the improvements in §11.
 
@@ -99,7 +101,7 @@ more permissive behavior.
   including var-args and the walk into superclass overloads. Session 3 will
   verify it against `jpy_overload_test.py`. It is ported now, not stubbed.
 - Invocation uses `java.lang.reflect.Method.invoke` and
-  `Constructor.newInstance`, with the GIL released around the call (the C
+  `Constructor.newInstance`, with the GIL released around the call (the JNI
   jpy's `Py_BEGIN_ALLOW_THREADS`).
 - Access control: JNI ignores Java access rules; reflection does not.
   `ReflectionAccess.usable` maps a public method declared in a non-public class to the
@@ -150,7 +152,7 @@ that includes Ubuntu's and Debian's own `python3`, uv's Linux builds, and the
 Python in Deephaven's server image. There `dladdr` finds the executable
 itself, so `jpy.py` passes `-Djpy.pythonLib=process`. `CPython` then finds the
 Python API with `dlsym(RTLD_DEFAULT)` (`DynamicLinker.processLookup`), which searches
-everything the process has loaded, the executable included. This is how C
+everything the process has loaded, the executable included. This is how the JNI
 jpy's extension module finds Python's functions too. Opening a libpython file
 found on disk would be wrong: uv ships one next to its executable, and
 binding to it would mean a second, uninitialized copy of Python in the
@@ -403,7 +405,7 @@ values live in Java: the diag flags are the same variable as
 Set before the JVM exists, they are handed to Java by `create_jvm`.
 
 Gap: any nonzero diag flag prints a Java exception's stack trace to stderr
-when it crosses into Python, as the JNI jpy's `ExceptionDescribe` does. The C
+when it crosses into Python, as the JNI jpy's `ExceptionDescribe` does. The JNI
 jpy also prints `printf` trace lines for type resolution, method matching,
 execution, memory, the JVM and errors. Those are not ported. Their text is
 debugging output, not API, and no test reads it.
@@ -413,7 +415,7 @@ debugging output, not API, and no test reads it.
 `ffm/tests/introspection_probe.py` prints about 800 introspection facts
 (type names, flags, dicts, `dir()`, docs, method and overload objects, their
 attributes and error messages, module names). The `dual-backend` CI job
-(`ffm/dual/ci.py`) runs it on both backends of a two-backend jpy install, on
+(`dual/ci.py`) runs it on both backends of a two-backend jpy install, on
 the same JDK, and compares the output. Overload order is compared too. Both
 jpys list overloads in `Class.getMethods()` order, which a JDK update can
 change: JDK 25.0.5 swapped `ArrayList.remove(int)` and `remove(Object)`. An
@@ -474,19 +476,19 @@ changing a downcall.
 ffm/build.sh                         # FFM bridge + jpy's src/main/java -> ffm/build/classes; FFM fixtures -> ffm/build/fixtures
 ffm/build-fixtures.sh                # jpy's src/test/java and test resources -> target/test-classes
 ffm/test.sh jpy_gettype_test.py      # one jpy test file, unmodified, on 3.12
-ffm/matrix.sh jpy_gettype_test.py    # same on 3.12, 3.13, 3.14, 3.13t, 3.14t
+ffm/matrix.sh jpy_gettype_test.py    # same on 3.12-3.15 and 3.13t-3.15t
 <numpy-python> ffm/suite.py          # jpy's 22 test files, then the FFM extras in ffm/tests
 ffm/junit.sh                         # jpy's JUnit tests (Java-first), as jpy's CI runs them
-ffm/matrix.sh junit                  # same on all five interpreters
-ffm/sweep.sh                         # everything above on all five interpreters, each in a venv with numpy
+ffm/matrix.sh junit                  # same on all seven interpreters
+ffm/sweep.sh                         # everything above on all seven interpreters, each in a venv with numpy
 JEXTRACT=<jextract> ffm/jextract_check.py  # downcall signatures against each venv's CPython headers (dev-time, needs jextract)
 ```
 
-`ffm/tests/` holds unittest files for behavior only the FFM jpy has (the C
+`ffm/tests/` holds unittest files for behavior only the FFM jpy has (the JNI
 jpy fails them by design, so they stay out of `src/test/python` while both
 implementations exist): `ffm_bridge_test.py` (identity, calls, overloads,
 fields, arrays, errors), `ffm_static_fields_test.py` (§11),
-`ffm_buffer_test.py` (§12; all but the late-access test also pass on the C
+`ffm_buffer_test.py` (§12; all but the late-access test also pass on the JNI
 jpy), `ffm_exceptions_test.py` (§14)
 and `ffm_threads_test.py` (16 threads at once creating Java types, calling,
 converting and calling back into Python; aimed at 3.13t and 3.14t).

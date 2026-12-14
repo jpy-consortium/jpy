@@ -6,39 +6,42 @@ The jpy and jdl modules at the top level only call load(), and jpyutil.init_jvm(
 Order: the backend= argument, then JPY_BACKEND, then the auto rule (choose()).
 """
 import os
+import re
 import sys
+from types import ModuleType
+from typing import Optional
 
 BACKENDS = ('jni', 'ffm')
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _ROOT = os.path.join(_HERE, '_jpy_backends')
 
 # The backend in use, or None until the first activate().
-active = None
+active: Optional[str] = None
 
 
-def installed(backend):
+def installed(backend: str) -> bool:
     """True when this install carries the backend, and it can run on this Python."""
     if backend == 'ffm' and sys.version_info < (3, 12):
         return False
     return os.path.isdir(os.path.join(_ROOT, backend))
 
 
-def _release_major(java_home):
+def _release_major(java_home: str) -> Optional[int]:
     """The feature release of the JDK at java_home from its 'release' file, or None."""
     try:
         with open(os.path.join(java_home, 'release')) as f:
             for line in f:
                 if line.startswith('JAVA_VERSION='):
                     version = line.split('=', 1)[1].strip().strip('"')
-                    head = version.split('.')[0]
-                    # Java 8 and older report 1.8.0_x
-                    return int(version.split('.')[1]) if head == '1' else int(head)
+                    # Java 8 and older report 1.8.0_x. Early-access builds report 26-ea.
+                    numbers = re.findall(r'\d+', version)
+                    return int(numbers[1]) if numbers[0] == '1' else int(numbers[0])
     except (OSError, ValueError, IndexError):
         pass
     return None
 
 
-def jdk_major(java_home=None, jvm_dll=None):
+def jdk_major(java_home: Optional[str] = None, jvm_dll: Optional[str] = None) -> Optional[int]:
     """
     The JDK feature release that jpy would start, or None if it cannot be told. Looks at java_home,
     then the folders above jvm_dll, then JPY_JAVA_HOME, JPY_JDK_HOME, JAVA_HOME and JDK_HOME.
@@ -61,7 +64,8 @@ def jdk_major(java_home=None, jvm_dll=None):
     return None
 
 
-def choose(backend=None, java_home=None, jvm_dll=None):
+def choose(backend: Optional[str] = None, java_home: Optional[str] = None,
+           jvm_dll: Optional[str] = None) -> str:
     """
     The backend to use. backend defaults to None, meaning JPY_BACKEND, else the auto rule: 'ffm'
     when it is installed and either the JDK is 25 or newer or the 'jni' backend is not installed;
@@ -92,7 +96,8 @@ def choose(backend=None, java_home=None, jvm_dll=None):
     raise ImportError('jpy: no backend is installed for Python %d.%d' % sys.version_info[:2])
 
 
-def activate(backend=None, java_home=None, jvm_dll=None):
+def activate(backend: Optional[str] = None, java_home: Optional[str] = None,
+             jvm_dll: Optional[str] = None) -> str:
     """
     Makes the chosen backend's modules the ones 'import jpy' and 'import jdl' load, and returns
     its name. Once a backend is active, asking for the other one raises: a process can hold only
@@ -112,7 +117,7 @@ def activate(backend=None, java_home=None, jvm_dll=None):
     return active
 
 
-def load(name):
+def load(name: str) -> ModuleType:
     """
     Called by the top-level jpy or jdl module: imports the active backend's real module of the same
     name and puts it in sys.modules in place of the caller, so later imports get the real module.

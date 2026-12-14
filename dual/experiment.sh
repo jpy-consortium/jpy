@@ -2,16 +2,16 @@
 # Runs the two-backend jpy matrix on this Mac: Python-first (pyfirst.py) and Java-first (JavaFirst.java)
 # against the venvs ffm/build/venvs/dual-3.12 and dual-3.11, with JDK 21 and 25.
 # Build first: mvn package (JNI jar), python setup.py build_ext (C modules), ffm/build.sh,
-# ffm/dual/package.py, then install each wheel into its venv.
-# Usage: ffm/dual/experiment.sh
-cd "$(dirname "$0")/../.."
+# dual/package.py, then install each wheel into its venv.
+# Usage: dual/experiment.sh
+cd "$(dirname "$0")/.."
 ROOT=$PWD
 J21=$HOME/.sdkman/candidates/java/21.0.11-tem
 J25=$HOME/.sdkman/candidates/java/25.0.3-tem
 RUN=$ROOT/ffm/build/dual-run
 rm -rf $RUN && mkdir -p $RUN
-cp ffm/dual/pyfirst.py $RUN/
-cd $RUN   # not the repository root or ffm/dual, whose jpyutil.py would shadow the installed one
+cp dual/pyfirst.py $RUN/
+cd $RUN   # not the repository root or dual/, whose jpyutil.py would shadow the installed one
 
 pyfirst() {  # label python java_home [env assignments] -- pyfirst.py args
     local label=$1 py=$2 jh=$3; shift 3
@@ -52,7 +52,7 @@ javafirst() {  # label config-backend jar
     fi
     printf '%-34s config jpyLib %-34s ' "$label" "$(grep '^jpy.jpyLib' $dir/jpyconfig.properties | sed "s|.*site-packages/||")"
     PYTHONHOME=$HOME312 PYTHONPATH=$SP $J25/bin/java --enable-native-access=ALL-UNNAMED -cp $jar \
-        -Djpy.config=$dir/jpyconfig.properties $ROOT/ffm/dual/JavaFirst.java 2>&1 \
+        -Djpy.config=$dir/jpyconfig.properties $ROOT/dual/JavaFirst.java 2>&1 \
         | grep -E '^python jpy|Exception|Error' | head -1 | sed "s|$SP/||g"
 }
 javafirst "JNI jar, config auto (JDK25)"    auto $CJAR

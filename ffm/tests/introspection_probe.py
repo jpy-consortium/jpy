@@ -1,6 +1,6 @@
 """
 What Python introspection shows about jpy's types, objects and methods, one fact per line.
-ffm/dual/ci.py runs it on both backends of a two-backend jpy install, on the same JDK, and compares
+dual/ci.py runs it on both backends of a two-backend jpy install, on the same JDK, and compares
 the output after normalize(). Addresses are replaced by 0x?, since they differ by run.
 Usage: python introspection_probe.py <classpath entries...>   (the backend comes from JPY_BACKEND)
 """
