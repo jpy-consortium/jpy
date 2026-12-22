@@ -24,8 +24,8 @@ extern "C" {
 #endif
 
 #define JPy_AS_JBOOLEAN(pyArg)   (jboolean) (pyArg == Py_True ? 1 : (pyArg == Py_False || pyArg == Py_None) ? 0 : PyObject_IsTrue(pyArg))
-// These convert through C long long, not C long. C long is 32 bits on Windows, so PyLong_AsLong would raise
-// OverflowError there for values that Linux and macOS truncate to the Java type.
+// Don't use JPy_AS_CLONG here. C long is only 32 bits on Windows, so it raises OverflowError there for larger ints.
+// Ints of up to 64 bits are truncated to the Java type.
 #define JPy_AS_JCHAR(pyArg)      (jchar) (pyArg == Py_None ? 0 : JPy_AS_CLONGLONG(pyArg))
 #define JPy_AS_JBYTE(pyArg)      (jbyte) (pyArg == Py_None ? 0 : JPy_AS_CLONGLONG(pyArg))
 #define JPy_AS_JSHORT(pyArg)     (jshort) (pyArg == Py_None ? 0 : JPy_AS_CLONGLONG(pyArg))

@@ -40,13 +40,14 @@ jobs:
             **/core.*
           if-no-files-found: ignore
 
-  # C long is 32 bits on Windows and 64 bits on Linux, so some conversion bugs only show up here.
+  # Only the oldest and newest Python and Java versions run on Windows. The Linux jobs cover every combination, and the
+  # full matrix here would add 34 jobs to every push.
   test-windows:
     runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:
-        python: ['3.9', '3.14', '3.14t']
+        python: ['3.9', '3.15', '3.15t']
         java: ['11', '25']
     steps:
       - uses: actions/checkout@v7

@@ -344,8 +344,7 @@ Py_hash_t JObj_hash(JPy_JObj* self)
     if (jenv != NULL) {
         int returnValue = (*jenv)->CallIntMethod(jenv, self->objectRef, JPy_Object_HashCode_MID);
         (*jenv)->ExceptionClear(jenv); // we can't deal with exceptions here, so clear any
-        // CPython reads -1 from tp_hash as an error, so a Java hash of -1 would raise SystemError.
-        // Return -2 instead, as CPython does for its own types.
+        // CPython treats -1 from tp_hash as an error, so return -2 instead, as CPython's own types do.
         return returnValue == -1 ? -2 : returnValue;
     }
     return -1;

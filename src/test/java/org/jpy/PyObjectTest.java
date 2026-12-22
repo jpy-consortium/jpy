@@ -146,8 +146,8 @@ public class PyObjectTest {
     @Test
     public void testHashBeyond32Bits() throws Exception {
         for (long value : new long[] {1L << 31, 1L << 40, -(1L << 40)}) {
-            // Python hashes an int this small to itself
-            assertEquals(value, PyObject.executeCode(Long.toString(value), PyInputMode.EXPRESSION).hash());
+            long expected = PyObject.executeCode("hash(" + value + ")", PyInputMode.EXPRESSION).getLongValue();
+            assertEquals(expected, PyObject.executeCode(Long.toString(value), PyInputMode.EXPRESSION).hash());
         }
     }
     
