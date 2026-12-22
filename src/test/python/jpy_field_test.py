@@ -33,6 +33,14 @@ class TestFields(unittest.TestCase):
         self.assertEqual(self.Fixture.l_OBJ_STATIC_FIELD, self.Thing(123))
 
 
+    def test_out_of_range_int_is_truncated(self):
+        fixture = self.Fixture()
+        for name in ('cInstField', 'bInstField', 'sInstField', 'iInstField'):
+            with self.subTest(name=name):
+                setattr(fixture, name, 2 ** 40 + 7)
+                self.assertEqual(getattr(fixture, name), 7)
+
+
     def test_primitive_instance_fields(self):
         fixture = self.Fixture()
         self.assertEqual(fixture.zInstField, False)

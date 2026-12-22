@@ -1220,7 +1220,8 @@ JNIEXPORT jint JNICALL Java_org_jpy_PyLib_getIntValue
     JPy_BEGIN_GIL_STATE(-1)
 
     pyObject = (PyObject*) objId;
-    value = (jint) JPy_AS_CLONG(pyObject);
+    // C long is 32 bits on Windows, so PyLong_AsLong would raise OverflowError there for larger values.
+    value = (jint) JPy_AS_CLONGLONG(pyObject);
     // Note: we are not handling the overflow case, but there might be a need to have getIntValueSafe() in the future
     if (value == -1 && PyErr_Occurred()) {
         JPy_DIAG_PRINT(JPy_DIAG_F_ALL, "Java_org_jpy_PyLib_getIntValue: error: failed to convert Python object to Java int\n");
@@ -1246,7 +1247,8 @@ JNIEXPORT jlong JNICALL Java_org_jpy_PyLib_getLongValue
     JPy_BEGIN_GIL_STATE(-1)
 
     pyObject = (PyObject*) objId;
-    value = JPy_AS_CLONG(pyObject);
+    // C long is 32 bits on Windows, so PyLong_AsLong would raise OverflowError there for larger values.
+    value = JPy_AS_CLONGLONG(pyObject);
     if (value == -1 && PyErr_Occurred()) {
         JPy_DIAG_PRINT(JPy_DIAG_F_ALL, "Java_org_jpy_PyLib_getLongValue: error: failed to convert Python object to Java long\n");
         PyLib_HandlePythonException(jenv);
@@ -1792,7 +1794,8 @@ JNIEXPORT jlong JNICALL Java_org_jpy_PyLib_hash
   (JNIEnv* jenv, jclass jLibClass, jlong objId)
 {
     PyObject* pyObject;
-    long hash;
+    // Py_hash_t is 64 bits on 64-bit Windows, where C long would drop the upper half.
+    Py_hash_t hash;
 
     JPy_BEGIN_GIL_STATE(-1)
 

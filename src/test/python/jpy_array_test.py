@@ -55,6 +55,16 @@ class TestJavaArrays(unittest.TestCase):
         self.assertAlmostEqual(a[2], expected[2], places=places)
 
 
+    def test_out_of_range_int_is_truncated(self):
+        value = 2 ** 40 + 7
+        for type_name in ('char', 'byte', 'short', 'int'):
+            with self.subTest(type_name=type_name):
+                a = jpy.array(type_name, [value])
+                self.assertEqual(a[0], 7)
+                a[0] = value + 1
+                self.assertEqual(a[0], 8)
+
+
     def test_array_boolean(self):
         self.do_test_array_protocol('boolean', [False, False, False], [True, False, True])
 

@@ -40,6 +40,39 @@ jobs:
             **/core.*
           if-no-files-found: ignore
 
+  # C long is 32 bits on Windows and 64 bits on Linux, so some conversion bugs only show up here.
+  test-windows:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.9', '3.14', '3.14t']
+        java: ['11', '25']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: ${{ matrix.java }}
+
+      - run: pip install "setuptools < 72" numpy
+
+      - name: Run Test
+        run: python setup.py test
+
+      - name: Upload JVM Error Logs
+        uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: check-ci-jvm-err-windows-${{ matrix.python }}-${{ matrix.java }}
+          path: '**/*_pid*.log'
+          if-no-files-found: ignore
+
   test-free-threaded:
     runs-on: ubuntu-22.04
     strategy:
