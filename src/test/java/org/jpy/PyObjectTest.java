@@ -579,7 +579,7 @@ public class PyObjectTest {
         PyObject obj = SPECIAL_METHODS.call("NoMethodsDefined");
         // python2 uses instance, python3 uses object
         Pattern pattern = Pattern
-            .compile("^<special_methods.NoMethodsDefined (instance|object) at 0x[0-9a-f]+>$");
+            .compile("^<special_methods.NoMethodsDefined (instance|object) at 0x[0-9a-fA-F]+>$");
         assertTrue(pattern.matcher(obj.str()).matches());
     }
 

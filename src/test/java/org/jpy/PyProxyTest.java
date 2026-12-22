@@ -93,7 +93,7 @@ public class PyProxyTest {
 
     // python2 uses instance, python3 uses object
     Pattern pattern = Pattern
-        .compile("^<proxy_test_classes.DoesNotHaveStr (instance|object) at 0x[0-9a-f]+>$");
+        .compile("^<proxy_test_classes.DoesNotHaveStr (instance|object) at 0x[0-9a-fA-F]+>$");
 
     String pyObjToString = pyObj.toString();
     String proxyToString = proxy.toString();
