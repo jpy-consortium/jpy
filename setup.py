@@ -21,6 +21,7 @@ import platform
 import shutil
 import subprocess
 import sys
+import sysconfig
 import unittest
 from distutils import log
 from distutils.cmd import Command
@@ -131,6 +132,10 @@ extra_compile_args = []
 
 if platform.system() == 'Windows':
     define_macros += [('WIN32', '1')]
+    # On Windows, free-threaded and regular Python share one pyconfig.h, so the build must define this macro.
+    # setuptools < 72, which 'setup.py test' needs, does not. Without it, jpy crashes on import.
+    if sysconfig.get_config_var('Py_GIL_DISABLED'):
+        define_macros += [('Py_GIL_DISABLED', '1')]
     include_dirs += [os.path.join(jdk_home_dir, 'include', 'win32')]
     library_dirs += [os.path.join(jdk_home_dir, 'lib')]
 elif platform.system() == 'Linux':

@@ -131,6 +131,27 @@ public class PyObjectTest {
     }
     
     @Test
+    public void testIntAndLongValueBeyond32Bits() throws Exception {
+        long[] values = {
+            (1L << 31) - 1, 1L << 31, 1L << 40, (1L << 40) + 7, -(1L << 31) - 1, -(1L << 40), Long.MAX_VALUE, Long.MIN_VALUE
+        };
+        for (long value : values) {
+            PyObject pyObject = PyObject.executeCode(Long.toString(value), PyInputMode.EXPRESSION);
+            assertEquals(value, pyObject.getLongValue());
+            // getIntValue() keeps the low 32 bits, like a Java narrowing cast
+            assertEquals((int) value, pyObject.getIntValue());
+        }
+    }
+    
+    @Test
+    public void testHashBeyond32Bits() throws Exception {
+        for (long value : new long[] {1L << 31, 1L << 40, -(1L << 40)}) {
+            long expected = PyObject.executeCode("hash(" + value + ")", PyInputMode.EXPRESSION).getLongValue();
+            assertEquals(expected, PyObject.executeCode(Long.toString(value), PyInputMode.EXPRESSION).hash());
+        }
+    }
+    
+    @Test
     public void testExecuteCode_DoubleExpr() throws Exception {
         PyObject pyObject = PyObject.executeCode("3.14", PyInputMode.EXPRESSION);
         assertNotNull(pyObject);
@@ -558,7 +579,7 @@ public class PyObjectTest {
         PyObject obj = SPECIAL_METHODS.call("NoMethodsDefined");
         // python2 uses instance, python3 uses object
         Pattern pattern = Pattern
-            .compile("^<special_methods.NoMethodsDefined (instance|object) at 0x[0-9a-f]+>$");
+            .compile("^<special_methods.NoMethodsDefined (instance|object) at 0x[0-9a-fA-F]+>$");
         assertTrue(pattern.matcher(obj.str()).matches());
     }
 

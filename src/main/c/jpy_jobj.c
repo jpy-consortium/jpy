@@ -337,14 +337,15 @@ PyObject* JObj_richcompare(PyObject* obj1, PyObject* obj2, int opid)
 /**
  * The JObj type's tp_hash slot. Python: hash(obj)
  */
-long JObj_hash(JPy_JObj* self)
+Py_hash_t JObj_hash(JPy_JObj* self)
 {
     JNIEnv* jenv;
     jenv = JPy_GetJNIEnv();
     if (jenv != NULL) {
         int returnValue = (*jenv)->CallIntMethod(jenv, self->objectRef, JPy_Object_HashCode_MID);
         (*jenv)->ExceptionClear(jenv); // we can't deal with exceptions here, so clear any
-        return returnValue;
+        // CPython treats -1 from tp_hash as an error, so return -2 instead, as CPython's own types do.
+        return returnValue == -1 ? -2 : returnValue;
     }
     return -1;
 }
