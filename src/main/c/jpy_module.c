@@ -426,6 +426,8 @@ PyObject* JPy_create_jvm(PyObject* self, PyObject* args, PyObject* kwds)
     PyObject*   options;
     Py_ssize_t  optionCount;
     PyObject*   option;
+    PyObject*   encodedOption;
+    PyObject*   encodedOptions;
     JavaVMOption* jvmOptions;
     JavaVMInitArgs jvmInitArgs;
     jint        jvmErrorCode;
@@ -456,8 +458,15 @@ PyObject* JPy_create_jvm(PyObject* self, PyObject* args, PyObject* kwds)
         return NULL;
     }
 
+    // Owns the objects that the optionString pointers point into. It must live until JNI_CreateJavaVM returns.
+    encodedOptions = PyList_New(optionCount);
+    if (encodedOptions == NULL) {
+        return NULL;
+    }
+
     jvmOptions = PyMem_New(JavaVMOption, optionCount);
     if (jvmOptions == NULL) {
+        JPy_DECREF(encodedOptions);
         return PyErr_NoMemory();
     }
 
@@ -465,16 +474,27 @@ PyObject* JPy_create_jvm(PyObject* self, PyObject* args, PyObject* kwds)
         option = PySequence_GetItem(options, i);
         if (option == NULL) {
             PyMem_Del(jvmOptions);
+            JPy_DECREF(encodedOptions);
             return NULL;
         }
-        jvmOptions[i].optionString = (char*) JPy_AS_UTF8(option);
-        jvmOptions[i].extraInfo = NULL;
-        JPy_DIAG_PRINT(JPy_DIAG_F_JVM, "JPy_create_jvm: jvmOptions[%d].optionString = '%s'\n", i, jvmOptions[i].optionString);
-        if (jvmOptions[i].optionString == NULL) {
-            PyMem_Del(jvmOptions);
-            return NULL;
-        }
+#ifdef _WIN32
+        // The JVM reads options in the ANSI code page on Windows. UTF-8 would garble non-ASCII paths.
+        encodedOption = PyUnicode_AsMBCSString(option);
         JPy_DECREF(option);
+        jvmOptions[i].optionString = encodedOption == NULL ? NULL : PyBytes_AsString(encodedOption);
+#else
+        encodedOption = option;
+        jvmOptions[i].optionString = (char*) JPy_AS_UTF8(option);
+#endif
+        jvmOptions[i].extraInfo = NULL;
+        if (jvmOptions[i].optionString == NULL) {
+            JPy_XDECREF(encodedOption);
+            PyMem_Del(jvmOptions);
+            JPy_DECREF(encodedOptions);
+            return NULL;
+        }
+        PyList_SET_ITEM(encodedOptions, i, encodedOption); // steals the reference
+        JPy_DIAG_PRINT(JPy_DIAG_F_JVM, "JPy_create_jvm: jvmOptions[%d].optionString = '%s'\n", i, jvmOptions[i].optionString);
     }
 
     jvmInitArgs.version = JPY_JNI_VERSION;
@@ -487,6 +507,7 @@ PyObject* JPy_create_jvm(PyObject* self, PyObject* args, PyObject* kwds)
     JPy_DIAG_PRINT(JPy_DIAG_F_JVM, "JPy_create_jvm: res=%d, JPy_JVM=%p, jenv=%p, JPy_MustDestroyJVM=%d\n", jvmErrorCode, JPy_JVM, jenv, JPy_MustDestroyJVM);
 
     PyMem_Del(jvmOptions);
+    JPy_DECREF(encodedOptions);
 
     if (jvmErrorCode != JNI_OK) {
         JPy_DIAG_PRINT(JPy_DIAG_F_JVM + JPy_DIAG_F_ERR,

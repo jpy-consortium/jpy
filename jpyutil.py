@@ -426,6 +426,17 @@ def preload_jvm_dll(jvm_dll_file=None,
         return None
 
 
+def _can_encode_for_jvm(text):
+    """ Whether jpy.create_jvm() can pass 'text' to the JVM. Only Windows, with its ANSI code page, has a limit. """
+    if platform.system() != 'Windows':
+        return True
+    try:
+        text.encode('mbcs')
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
 def get_jvm_options(jvm_maxmem=None,
                     jvm_classpath=None,
                     jvm_properties=None,
@@ -450,7 +461,10 @@ def get_jvm_options(jvm_maxmem=None,
     if not jvm_maxmem:
         jvm_maxmem = os.environ.get('JPY_JVM_MAXMEM', None)
 
-    java_api_properties = _get_java_api_properties().values
+    # The caller did not ask for these properties, so one that cannot be encoded must not stop the JVM from starting.
+    # init_jvm() passes the library paths again through PyLibInitializer, which has no such limit.
+    java_api_properties = {key: value for key, value in _get_java_api_properties().values.items()
+                           if _can_encode_for_jvm(value)}
     if jvm_properties:
         # Overwrite jpy_config
         jvm_properties = dict(list(java_api_properties.items()) + list(jvm_properties.items()))
@@ -542,7 +556,7 @@ class Config:
         :param path:
         :return:
         """
-        with open(path) as f:
+        with open(path, encoding='utf-8') as f:
             code = f.read()
             exec(code, {}, self.__dict__)
 
@@ -570,7 +584,7 @@ class Properties:
         return self.values[key] if key in self.values else default_value
 
     def store(self, path, comments=()):
-        with open(path, 'w') as f:
+        with open(path, 'w', encoding='utf-8') as f:
             for comment in comments:
                 f.write('# ' + str(comment).replace('\\', '\\\\') + '\n')
             for key in self.keys:
@@ -582,7 +596,7 @@ class Properties:
 
     def load(self, path):
         self.__init__()
-        with open(path) as f:
+        with open(path, encoding='utf-8') as f:
             lines = f.readlines()
             for line in lines:
                 if line and len(line) > 0 and not line.startswith('#'):
@@ -637,7 +651,7 @@ def write_config_files(out_dir='.',
     if jvm_dll_file:
         py_api_config_file = os.path.join(out_dir, py_api_config_basename)
         try:
-            with open(py_api_config_file, 'w') as f:
+            with open(py_api_config_file, 'w', encoding='utf-8') as f:
                 f.write("# Created by '%s' tool on %s\n" % (tool_name, str(datetime.datetime.now())))
                 f.write(
                     "# This file is read by the 'jpyutil' module in order to load and configure the JVM from Python\n")

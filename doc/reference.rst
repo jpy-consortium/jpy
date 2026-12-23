@@ -37,6 +37,9 @@ jpy Functions
 
     The function throws a runtime error on failure. It has no return value.
 
+    On Windows, the JVM reads the options in the ANSI code page. An option with a character outside that code page
+    raises a ``UnicodeEncodeError``.
+
     Usage example::
 
         jpy.create_jvm(['-Xmx512M', '-Djava.class.path=/usr/home/norman/jpy-test/classes'])
