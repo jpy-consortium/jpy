@@ -443,7 +443,6 @@ PyObject* JPy_create_jvm(PyObject* self, PyObject* args, PyObject* kwds)
 
     if (JPy_JVM != NULL) {
         JPy_DIAG_PRINT(JPy_DIAG_F_JVM + JPy_DIAG_F_ERR, "JPy_create_jvm: WARNING: Java VM is already running.\n");
-        JPy_DECREF(options);
         Py_RETURN_NONE;
     }
 
@@ -458,7 +457,9 @@ PyObject* JPy_create_jvm(PyObject* self, PyObject* args, PyObject* kwds)
         return NULL;
     }
 
-    // Owns the objects that the optionString pointers point into. It must live until JNI_CreateJavaVM returns.
+    // Holds the encoded JVM options.
+    // On Windows they are new bytes objects in the ANSI code page. Only this list keeps them alive for the JVM to read.
+    // On Linux/macOS they are the original str objects, which keep their own UTF-8 text.
     encodedOptions = PyList_New(optionCount);
     if (encodedOptions == NULL) {
         return NULL;

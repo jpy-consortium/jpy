@@ -1,7 +1,8 @@
 import os
+import platform
+import sys
 import tempfile
 import unittest
-from unittest import mock
 
 import jpyutil
 
@@ -11,7 +12,18 @@ NON_ASCII = 'J\u00f6rg'
 NOT_IN_CODE_PAGE = '\u2603'
 
 
-@unittest.skipUnless(jpyutil._can_encode_for_jvm(NON_ASCII), 'the ANSI code page lacks the test characters')
+def _can_encode_for_jvm(text: str) -> bool:
+    """ Whether jpy.create_jvm() can pass 'text' to the JVM. Only Windows, with its ANSI code page, has a limit. """
+    if platform.system() != 'Windows':
+        return True
+    try:
+        text.encode('mbcs')
+        return True
+    except UnicodeEncodeError:
+        return False
+
+
+@unittest.skipUnless(_can_encode_for_jvm(NON_ASCII), 'the ANSI code page lacks the test characters')
 class TestJvmOptions(unittest.TestCase):
     """Starts the JVM with non-ASCII options, from a folder with a non-ASCII name."""
 
@@ -34,7 +46,7 @@ class TestJvmOptions(unittest.TestCase):
 
         # Must run before the JVM starts, because create_jvm() does nothing afterwards.
         cls.encode_error = None
-        if not jpyutil._can_encode_for_jvm(NOT_IN_CODE_PAGE):
+        if not _can_encode_for_jvm(NOT_IN_CODE_PAGE):
             try:
                 jpy.create_jvm(['-Djpy.test.name=' + NOT_IN_CODE_PAGE])
             except UnicodeEncodeError as e:
@@ -56,18 +68,17 @@ class TestJvmOptions(unittest.TestCase):
         system = self.jpy.get_type('java.lang.System')
         self.assertEqual(system.getProperty('user.dir'), self.work_dir)
 
-    @unittest.skipIf(jpyutil._can_encode_for_jvm(NOT_IN_CODE_PAGE), 'every character can be passed to the JVM')
+    @unittest.skipIf(_can_encode_for_jvm(NOT_IN_CODE_PAGE), 'every character can be passed to the JVM')
     def test_character_outside_code_page(self) -> None:
         self.assertIsNotNone(self.encode_error)
 
-    @unittest.skipIf(jpyutil._can_encode_for_jvm(NOT_IN_CODE_PAGE), 'every character can be passed to the JVM')
-    def test_own_properties_outside_code_page_are_left_out(self) -> None:
-        own_properties = jpyutil.Properties({'jpy.pythonPrefix': NOT_IN_CODE_PAGE, 'jpy.jpyLib': NON_ASCII})
-        with mock.patch.object(jpyutil, '_get_java_api_properties', return_value=own_properties):
-            options = jpyutil.get_jvm_options(jvm_properties={'user.key': NOT_IN_CODE_PAGE})
-        self.assertNotIn('-Djpy.pythonPrefix=' + NOT_IN_CODE_PAGE, options)
-        self.assertIn('-Djpy.jpyLib=' + NON_ASCII, options)
-        self.assertIn('-Duser.key=' + NOT_IN_CODE_PAGE, options)
+    def test_create_jvm_again_keeps_options_reference(self) -> None:
+        options = ['-Xmx512M']
+        ref_count = sys.getrefcount(options)
+        # Extra references, so that a wrong release in create_jvm() fails the assert instead of freeing the list.
+        extra_refs = [options] * 10
+        self.jpy.create_jvm(options)
+        self.assertEqual(sys.getrefcount(options), ref_count + len(extra_refs))
 
 
 if __name__ == '__main__':

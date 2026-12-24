@@ -1087,6 +1087,10 @@ JNIEXPORT jlong JNICALL Java_org_jpy_PyLib_executeScript
         (JNIEnv* jenv, jclass jLibClass, jstring jFile, jint jStart, jobject jGlobals, jobject jLocals) {
     RunFileArgs runFileArgs;
     jlong result = 0;
+#ifdef _WIN32
+    jsize pathLength;
+    wchar_t* widePath;
+#endif
 
     runFileArgs.fp = NULL;
     runFileArgs.filechars = NULL;
@@ -1097,7 +1101,21 @@ JNIEXPORT jlong JNICALL Java_org_jpy_PyLib_executeScript
         goto error;
     }
 
+#ifdef _WIN32
+    // On Windows, fopen() reads the path in the ANSI code page, so it cannot find a non-ASCII path given in UTF-8.
+    pathLength = (*jenv)->GetStringLength(jenv, jFile);
+    widePath = PyMem_RawMalloc((pathLength + 1) * sizeof(wchar_t));
+    if (widePath == NULL) {
+        PyLib_ThrowOOM(jenv);
+        goto error;
+    }
+    (*jenv)->GetStringRegion(jenv, jFile, 0, pathLength, (jchar*) widePath);
+    widePath[pathLength] = 0;
+    runFileArgs.fp = _wfopen(widePath, L"r");
+    PyMem_RawFree(widePath);
+#else
     runFileArgs.fp = fopen(runFileArgs.filechars, "r");
+#endif
     if (!runFileArgs.fp) {
         PyLib_ThrowFNFE(jenv, runFileArgs.filechars);
         goto error;

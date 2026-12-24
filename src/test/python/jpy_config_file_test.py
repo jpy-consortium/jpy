@@ -39,6 +39,20 @@ class TestConfigFiles(unittest.TestCase):
         config.load(os.path.join(self.dir, 'jpyconfig.py'))
         self.assertEqual(config.java_home, NON_ASCII_PATH)
 
+    def test_python_config_jvm_options(self) -> None:
+        for option in ('-Dx=C:\\Users\\me', '-Dx=C:\\temp\\new', "-Dx=it's"):
+            with self.subTest(option=option):
+                jpyutil.write_config_files(out_dir=self.dir, jvm_dll_file='jvm', jvm_options=option,
+                                           req_java_api_conf=False)
+                config = jpyutil.Config()
+                config.load(os.path.join(self.dir, 'jpyconfig.py'))
+                self.assertEqual(config.jvm_options, [option])
+
+    def test_python_config_rejects_jvm_options_list(self) -> None:
+        retcode = jpyutil.write_config_files(out_dir=self.dir, jvm_dll_file='jvm', jvm_options=['-Xmx1g'],
+                                             req_java_api_conf=False)
+        self.assertEqual(retcode, 1)
+
 
 if __name__ == '__main__':
     print('\nRunning ' + __file__)

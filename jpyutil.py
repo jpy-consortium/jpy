@@ -348,7 +348,8 @@ def _find_python_dll_file(fail=False):
     vmin = str(sys.version_info.minor)
 
     if platform.system() == 'Windows':
-        versions = (vmaj + vmin, vmaj, vmaj + vmin + dll_suffix, '')
+        # The exact name comes first, because a free-threaded installation also has the regular python3XX.dll.
+        versions = (vmaj + vmin + dll_suffix, vmaj + vmin, vmaj, '')
         file_names += ['python' + v + '.dll' for v in versions]
     elif platform.system() == 'Darwin':
         versions = (vmaj + "." + vmin, vmaj, vmaj + "." + vmin + dll_suffix, '')
@@ -426,17 +427,6 @@ def preload_jvm_dll(jvm_dll_file=None,
         return None
 
 
-def _can_encode_for_jvm(text):
-    """ Whether jpy.create_jvm() can pass 'text' to the JVM. Only Windows, with its ANSI code page, has a limit. """
-    if platform.system() != 'Windows':
-        return True
-    try:
-        text.encode('mbcs')
-        return True
-    except UnicodeEncodeError:
-        return False
-
-
 def get_jvm_options(jvm_maxmem=None,
                     jvm_classpath=None,
                     jvm_properties=None,
@@ -461,10 +451,7 @@ def get_jvm_options(jvm_maxmem=None,
     if not jvm_maxmem:
         jvm_maxmem = os.environ.get('JPY_JVM_MAXMEM', None)
 
-    # The caller did not ask for these properties, so one that cannot be encoded must not stop the JVM from starting.
-    # init_jvm() passes the library paths again through PyLibInitializer, which has no such limit.
-    java_api_properties = {key: value for key, value in _get_java_api_properties().values.items()
-                           if _can_encode_for_jvm(value)}
+    java_api_properties = _get_java_api_properties().values
     if jvm_properties:
         # Overwrite jpy_config
         jvm_properties = dict(list(java_api_properties.items()) + list(jvm_properties.items()))
@@ -666,8 +653,10 @@ def write_config_files(out_dir='.',
                     f.write('jvm_properties = ' + str(jvm_properties) + '\n')
                 if jvm_options is None:
                     f.write('jvm_options = []\n')
+                elif not isinstance(jvm_options, str):
+                    raise TypeError('jvm_options must be a string')
                 else:
-                    f.write('jvm_options = [\'' + jvm_options + '\']\n')
+                    f.write('jvm_options = [%s]\n' % repr(jvm_options))
             logger.info("jpy Python API configuration written to '%s'" % py_api_config_file)
         except Exception:
             logger.exception("Error while writing Python API configuration")
