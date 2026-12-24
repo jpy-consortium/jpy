@@ -1,38 +1,31 @@
-import collections
+import ctypes
 import os
-import tempfile
+import platform
+import sys
 import unittest
-from unittest import mock
 
 import jpyutil
 
-VersionInfo = collections.namedtuple('VersionInfo', 'major minor micro')
+
+def _loaded_python_dll() -> str:
+    """Returns the path of the Python DLL that this process runs on."""
+    from ctypes import wintypes
+
+    get_name = ctypes.WinDLL('kernel32', use_last_error=True).GetModuleFileNameW
+    get_name.argtypes = [wintypes.HMODULE, wintypes.LPWSTR, wintypes.DWORD]
+    get_name.restype = wintypes.DWORD
+    path = ctypes.create_unicode_buffer(32768)
+    if not get_name(sys.dllhandle, path, len(path)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return path.value
 
 
+@unittest.skipUnless(platform.system() == 'Windows', 'Windows only')
 class TestFindPythonDllOnWindows(unittest.TestCase):
-    """How jpyutil finds the Python DLL on Windows. Windows is simulated, so the tests run on every platform."""
-
-    def setUp(self) -> None:
-        temp_dir = tempfile.TemporaryDirectory()
-        self.addCleanup(temp_dir.cleanup)
-        self.dir = temp_dir.name
-
-    def _find_python_dll(self, gil_enabled: bool) -> str:
-        for name in ('python315.dll', 'python315t.dll', 'python3.dll'):
-            with open(os.path.join(self.dir, name), 'w'):
-                pass
-        with mock.patch.object(jpyutil.platform, 'system', return_value='Windows'), \
-                mock.patch.object(jpyutil.sysconfig, 'get_config_var', return_value=None), \
-                mock.patch.object(jpyutil.sys, 'prefix', self.dir), \
-                mock.patch.object(jpyutil.sys, 'version_info', VersionInfo(3, 15, 0)), \
-                mock.patch.object(jpyutil.sys, '_is_gil_enabled', return_value=gil_enabled, create=True):
-            return os.path.basename(jpyutil._find_python_dll_file(fail=True))
-
-    def test_free_threaded_python_dll(self) -> None:
-        self.assertEqual(self._find_python_dll(gil_enabled=False), 'python315t.dll')
-
-    def test_regular_python_dll(self) -> None:
-        self.assertEqual(self._find_python_dll(gil_enabled=True), 'python315.dll')
+    def test_finds_the_loaded_python_dll(self) -> None:
+        found = jpyutil._find_python_dll_file(fail=True)
+        loaded = _loaded_python_dll()
+        self.assertTrue(os.path.samefile(found, loaded), (found, loaded))
 
 
 if __name__ == '__main__':

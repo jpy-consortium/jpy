@@ -337,11 +337,10 @@ def _find_python_dll_file(fail=False):
 
     debug_build = sysconfig.get_config_var('Py_DEBUG')
 
-    # account for Python 3.13+ with GIL disabled
-    dll_suffix = ''
-    if sys.version_info >= (3, 13):
-        if not sys._is_gil_enabled():
-            dll_suffix = 't'
+    # Account for free-threaded builds of Python 3.13+.
+    # The library name depends on the build. sys._is_gil_enabled() would be wrong here, because the GIL can be
+    # turned back on at runtime.
+    dll_suffix = 't' if sysconfig.get_config_var('Py_GIL_DISABLED') else ''
     dll_suffix += 'd' if debug_build else ''
 
     vmaj = str(sys.version_info.major)
