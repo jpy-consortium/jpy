@@ -22,6 +22,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.Properties;
 import java.util.Set;
 
@@ -74,7 +75,7 @@ class PyLibConfig {
         try {
             if (DEBUG)
                 System.out.printf(String.format("org.jpy.PyLibConfig: loading configuration resource %s\n", name));
-            try (Reader reader = new InputStreamReader(stream)) {
+            try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 loadConfig(reader);
             }
         } catch (IOException e) {
@@ -86,7 +87,7 @@ class PyLibConfig {
         try {
             if (DEBUG)
                 System.out.printf(String.format("%s: loading configuration file %s\n", PyLibConfig.class.getName(), file));
-            try (Reader reader = new FileReader(file)) {
+            try (Reader reader = new FileReader(file, StandardCharsets.UTF_8)) {
                 loadConfig(reader);
             }
         } catch (IOException e) {

@@ -77,6 +77,9 @@ python_java_rt_tests = [
     os.path.join(src_test_py_dir, 'jpy_rt_test.py'),
     os.path.join(src_test_py_dir, 'jpy_mt_test.py'),
     os.path.join(src_test_py_dir, 'jpy_diag_test.py'),
+    os.path.join(src_test_py_dir, 'jpy_jvm_options_test.py'),
+    os.path.join(src_test_py_dir, 'jpy_config_file_test.py'),
+    os.path.join(src_test_py_dir, 'jpy_util_find_test.py'),
     # os.path.join(src_test_py_dir, 'jpy_perf_test.py'),
 ]
 

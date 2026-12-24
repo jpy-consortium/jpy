@@ -337,18 +337,18 @@ def _find_python_dll_file(fail=False):
 
     debug_build = sysconfig.get_config_var('Py_DEBUG')
 
-    # account for Python 3.13+ with GIL disabled
-    dll_suffix = ''
-    if sys.version_info >= (3, 13):
-        if not sys._is_gil_enabled():
-            dll_suffix = 't'
+    # Account for free-threaded builds of Python 3.13+.
+    # The library name depends on the build. sys._is_gil_enabled() would be wrong here, because the GIL can be
+    # turned back on at runtime.
+    dll_suffix = 't' if sysconfig.get_config_var('Py_GIL_DISABLED') else ''
     dll_suffix += 'd' if debug_build else ''
 
     vmaj = str(sys.version_info.major)
     vmin = str(sys.version_info.minor)
 
     if platform.system() == 'Windows':
-        versions = (vmaj + vmin, vmaj, vmaj + vmin + dll_suffix, '')
+        # The exact name comes first, because a free-threaded installation also has the regular python3XX.dll.
+        versions = (vmaj + vmin + dll_suffix, vmaj + vmin, vmaj, '')
         file_names += ['python' + v + '.dll' for v in versions]
     elif platform.system() == 'Darwin':
         versions = (vmaj + "." + vmin, vmaj, vmaj + "." + vmin + dll_suffix, '')
@@ -542,7 +542,7 @@ class Config:
         :param path:
         :return:
         """
-        with open(path) as f:
+        with open(path, encoding='utf-8') as f:
             code = f.read()
             exec(code, {}, self.__dict__)
 
@@ -570,7 +570,7 @@ class Properties:
         return self.values[key] if key in self.values else default_value
 
     def store(self, path, comments=()):
-        with open(path, 'w') as f:
+        with open(path, 'w', encoding='utf-8') as f:
             for comment in comments:
                 f.write('# ' + str(comment).replace('\\', '\\\\') + '\n')
             for key in self.keys:
@@ -582,7 +582,7 @@ class Properties:
 
     def load(self, path):
         self.__init__()
-        with open(path) as f:
+        with open(path, encoding='utf-8') as f:
             lines = f.readlines()
             for line in lines:
                 if line and len(line) > 0 and not line.startswith('#'):
@@ -637,7 +637,7 @@ def write_config_files(out_dir='.',
     if jvm_dll_file:
         py_api_config_file = os.path.join(out_dir, py_api_config_basename)
         try:
-            with open(py_api_config_file, 'w') as f:
+            with open(py_api_config_file, 'w', encoding='utf-8') as f:
                 f.write("# Created by '%s' tool on %s\n" % (tool_name, str(datetime.datetime.now())))
                 f.write(
                     "# This file is read by the 'jpyutil' module in order to load and configure the JVM from Python\n")
@@ -652,8 +652,10 @@ def write_config_files(out_dir='.',
                     f.write('jvm_properties = ' + str(jvm_properties) + '\n')
                 if jvm_options is None:
                     f.write('jvm_options = []\n')
+                elif not isinstance(jvm_options, str):
+                    raise TypeError('jvm_options must be a string')
                 else:
-                    f.write('jvm_options = [\'' + jvm_options + '\']\n')
+                    f.write('jvm_options = [%s]\n' % repr(jvm_options))
             logger.info("jpy Python API configuration written to '%s'" % py_api_config_file)
         except Exception:
             logger.exception("Error while writing Python API configuration")

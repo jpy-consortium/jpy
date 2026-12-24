@@ -573,7 +573,7 @@ public class PyLib {
             if (DEBUG) System.out.printf("org.jpy.PyLib: System.load(\"%s\")%n", pythonLibPath);
             try {
                 System.load(pythonLibPath);
-            } catch (Exception e) {
+            } catch (SecurityException | UnsatisfiedLinkError e) {
                 String message = "Failed to load Python shared library '" + pythonLibPath + "': " + e.getMessage();
                 System.err.println(message);
             }

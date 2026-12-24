@@ -23,10 +23,14 @@ import java.util.regex.Pattern;
 import org.junit.*;
 import org.jpy.fixtures.CleanupThreadTestFixture;
 import org.jpy.fixtures.Processor;
+import org.junit.rules.TemporaryFolder;
 import org.junit.rules.TestRule;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +38,7 @@ import java.util.List;
 import java.util.concurrent.*;
 
 import static org.junit.Assert.*;
+import static org.junit.Assume.assumeTrue;
 
 /**
  * @author Norman Fomferra
@@ -44,6 +49,9 @@ public class PyObjectTest {
 
     @Rule
     public TestRule testStatePrinter = new TestStatePrinter();
+
+    @Rule
+    public TemporaryFolder folder = new TemporaryFolder();
 
     @Before
     public void setUp() throws Exception {
@@ -63,6 +71,18 @@ public class PyObjectTest {
     public void tearDown() throws Exception {
         PyLib.Diag.setFlags(PyLib.Diag.F_OFF);
         PyLib.stopPython();
+    }
+
+    @Test
+    public void testExecuteScriptWithNonAsciiPath() throws Exception {
+        String name = "J\u00f6rg";
+        assumeTrue("the file system encoding lacks the test characters",
+                Charset.forName(System.getProperty("sun.jnu.encoding")).newEncoder().canEncode(name));
+        Path script = folder.newFolder(name).toPath().resolve("script.py");
+        Files.write(script, "1 + 2".getBytes());
+        try (PyObject result = PyObject.executeScript(script.toString(), PyInputMode.EXPRESSION)) {
+            assertEquals(3, result.getIntValue());
+        }
     }
 
     @Test(expected = IllegalArgumentException.class)
