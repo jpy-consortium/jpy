@@ -1,6 +1,11 @@
 # jpy Changelog
 
-## Version 2.3.0 (in development)
+## Version 2.3.0
+* [#251](https://github.com/jpy-consortium/jpy/pull/251) fix: count Trackable destruction with weakrefs in cleanup thread test
+* [#252](https://github.com/jpy-consortium/jpy/pull/252) docs: RELEASE.md says the jar needs Java 11, not Java 8
+* [#254](https://github.com/jpy-consortium/jpy/pull/254) fix: Convert ints and hashes at full width on Windows
+* [#255](https://github.com/jpy-consortium/jpy/pull/255) ci: Build macOS wheels on macos-15
+* [#256](https://github.com/jpy-consortium/jpy/pull/256) fix: Fix non-ASCII paths and other Windows incompatibilities. On Windows, a JVM option with a character outside the ANSI code page now raises `UnicodeEncodeError`. Config files must be UTF-8
 
 ## Version 2.2.0
 * [#240](https://github.com/jpy-consortium/jpy/pull/240) Bump actions/checkout from 6 to 7
