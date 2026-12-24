@@ -67,7 +67,7 @@ public class DL {
         try {
             System.loadLibrary("jdl");
         } catch (Throwable t) {
-            String jdlLibPath = System.getProperty(PyLibConfig.JDL_LIB_KEY);
+            String jdlLibPath = BackendPaths.resolve(System.getProperty(PyLibConfig.JDL_LIB_KEY), BackendPaths.JNI, "jdl");
             if (jdlLibPath != null) {
                 System.load(jdlLibPath);
             } else {
