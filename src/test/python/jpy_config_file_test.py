@@ -49,9 +49,12 @@ class TestConfigFiles(unittest.TestCase):
                 self.assertEqual(config.jvm_options, [option])
 
     def test_python_config_rejects_jvm_options_list(self) -> None:
-        retcode = jpyutil.write_config_files(out_dir=self.dir, jvm_dll_file='jvm', jvm_options=['-Xmx1g'],
-                                             req_java_api_conf=False)
+        # Without assertLogs, the traceback lands in the CI log and GitHub marks jpyutil.py as failed.
+        with self.assertLogs('jpyutil', level='ERROR') as logs:
+            retcode = jpyutil.write_config_files(out_dir=self.dir, jvm_dll_file='jvm', jvm_options=['-Xmx1g'],
+                                                 req_java_api_conf=False)
         self.assertEqual(retcode, 1)
+        self.assertIn('jvm_options must be a string', logs.output[0])
 
 
 if __name__ == '__main__':
