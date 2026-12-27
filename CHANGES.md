@@ -1,5 +1,7 @@
 # jpy Changelog
 
+## Version 2.4.0 (in development)
+
 ## Version 2.3.0
 * [#251](https://github.com/jpy-consortium/jpy/pull/251) fix: count Trackable destruction with weakrefs in cleanup thread test
 * [#252](https://github.com/jpy-consortium/jpy/pull/252) docs: RELEASE.md says the jar needs Java 11, not Java 8
