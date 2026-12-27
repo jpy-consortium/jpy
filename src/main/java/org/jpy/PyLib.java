@@ -530,7 +530,7 @@ public class PyLib {
 
             // E.g. dllFilePath = "/usr/local/lib/python3.3/dist-packages/jpy.cpython-33m.so";
             dllFilePath = getProperty(JPY_LIB_KEY, true);
-            dllFilePath = new File(dllFilePath).getAbsolutePath();
+            dllFilePath = new File(BackendPaths.resolve(dllFilePath, BackendPaths.JNI, "jpy")).getAbsolutePath();
 
             if (DEBUG) System.out.printf("org.jpy.PyLib: System.load(\"%s\")%n", dllFilePath);
             //if (DEBUG) System.out.println("org.jpy.PyLib: context class loader: " + Thread.currentThread().getContextClassLoader());
